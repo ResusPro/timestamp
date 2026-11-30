@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { createRequire } from "node:module";
+const require=createRequire(import.meta.url);
+const MagphAARS=require("../qrid.js");
 import { runInNewContext } from "node:vm";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -13,6 +16,7 @@ function element() {
     style: { setProperty() {}, removeProperty() {} },
     classList: { add() {}, remove() {}, toggle() {} },
     setAttribute() {}, removeAttribute() {}, focus() {},
+    showModal() { el.open=true; }, close() { el.open=false; },
     addEventListener: (type, handle) => listeners.set(type, handle),
     click: () => listeners.get("click")?.(),
     appendChild: child => el.children.push(child),
@@ -39,7 +43,12 @@ function backend() {
           teams.set(team, { status: "active", session_id: "job-" + ++nextSession, timeline: { MOBILE: event } });
         } else if (current?.status === "active" && event.session_id === current.session_id) {
           if (event.event_type === "CLEAR") teams.set(team, { status: "cleared", last_event_time: event.event_time });
-          else current.timeline[event.event_type] = event;
+          else {
+            current.timeline[event.event_type] = event;
+            if (["PHEA","INTUBATION"].includes(event.event_type) && !current.airway_qrid) {
+              current.airway_qrid={...MagphAARS.create({organisation:event.organisation,callsign:event.user,created_at:event.event_time}),session_id:current.session_id};
+            }
+          }
         }
         return {};
       }
@@ -62,7 +71,7 @@ function device(server, storage = new Map([["timestamp_organisation", "Magpas"]]
   const context = {
     document: { getElementById: get, createElement: element, addEventListener() {} },
     window: { addEventListener() {} },
-    navigator, confirm: () => true,
+    navigator, MagphAARS, confirm: () => true,
     localStorage: {
       getItem: key => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
@@ -71,7 +80,7 @@ function device(server, storage = new Map([["timestamp_organisation", "Magpas"]]
     setInterval() {},
     fetch: (...args) => server.fetch(...args)
   };
-  const api = runInNewContext(script + "\n({ pullActiveEpisode, syncPending, pheaCountdownAt, handleVoiceTranscript, handoverConfig, handoverPeriodAt, state });", context);
+  const api = runInNewContext(script + "\n({ applyActiveEpisode, pullActiveEpisode, syncPending, pheaCountdownAt, handleVoiceTranscript, handoverConfig, handoverPeriodAt, state });", context);
   const timeline = label => get("topTimelineGrid").children.find(button => button.markup.includes(">" + label + "<"));
   return {
     ...api, get, navigator, storage, timeline,
@@ -312,4 +321,31 @@ test("handover periods use organisation time zone, including summer time", () =>
   assert.equal(member.handoverPeriodAt(cfg,new Date("2026-07-01T06:00:00Z")),"2026-07-01T07:00");
   assert.equal(member.handoverPeriodAt(member.handoverConfig("DSAA"),new Date()),"");
   assert.equal(member.handoverPeriodAt(member.handoverConfig("DSAA",{timezone:"Europe/London",times:["08:30"]}),new Date("2026-11-27T09:00:00Z")),"2026-11-27T08:30");
+});
+
+test("airway QR is identical on both phones, survives restart and closes on Clear",async()=>{
+  const server=backend(), first=device(server), second=device(server);
+  await first.select("HM66");await first.timeline("Mobile").click();
+  await first.get("pheaButton").click();
+  await second.select("HM66");await second.pullActiveEpisode();
+  const one=JSON.parse(first.storage.get("timestamp_airway_qrid"));
+  const two=JSON.parse(second.storage.get("timestamp_airway_qrid"));
+  assert.ok(one);assert.equal(one.payload,two.payload);assert.equal(one.matrix.hex,two.matrix.hex);
+  await second.get("airwayQrButton").click();assert.equal(second.get("airwayQrDialog").open,true);
+  const restarted=device(server,new Map(first.storage));
+  assert.equal(JSON.parse(restarted.storage.get("timestamp_airway_qrid")).payload,one.payload);
+  await first.clear();await second.pullActiveEpisode();
+  assert.equal(first.storage.get("timestamp_airway_qrid"),undefined);
+  assert.equal(second.storage.get("timestamp_airway_qrid"),undefined);
+  assert.equal(second.get("airwayQrDialog").open,false);
+});
+test("an unexpected replacement of an issued QR is quarantined for the episode",async()=>{
+  const server=backend(), first=device(server);
+  await first.select("HM66");await first.timeline("Mobile").click();await first.get("pheaButton").click();
+  const state=structuredClone(server.teams.get("Helimed66"));
+  state.airway_qrid={...MagphAARS.create({organisation:"Magpas",callsign:"HM66"}),session_id:state.session_id};
+  first.applyActiveEpisode(state);
+  assert.equal(first.storage.get("timestamp_airway_qrid"),undefined);
+  await first.pullActiveEpisode();
+  assert.equal(first.storage.get("timestamp_airway_qrid"),undefined,'ordinary polling cannot silently replace a conflicting issued QR');
 });

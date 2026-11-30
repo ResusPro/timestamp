@@ -77,3 +77,11 @@ Replace GitHub Pages files:
 - icons
 
 Then hard refresh / clear PWA cache if needed.
+
+
+
+## QRID candidate
+
+The MagphAARS QRID integration adds an Airway QRID display and standalone handoff, and an immutable Intubation milestone. Requires the QRID backend rc4 candidate before enabling QR generation. Shared QR payload and exact modules are cached per episode for offline reopening. Clear/new-session/team changes invalidate the old display; a same-session QR conflict is quarantined.
+
+The backend and watch source candidates are not deployed by this PWA change. Run `node --test tests/callsign.test.mjs` for the existing team/ROC regressions and new QR equality/restart/Clear/conflict cases.
