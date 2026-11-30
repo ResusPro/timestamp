@@ -146,6 +146,8 @@ textarea{min-height:78px;resize:vertical}
   </details>
 </section>
 
+<section class="card"><button id="airwayQrButton" class="secondary">Airway QRID</button><span class="small" id="airwayQrStatus">Record PHEA or Intubation, then synchronise.</span></section>
+<dialog id="airwayQrDialog" style="border:0;border-radius:12px;width:min(96vw,650px);text-align:center;background:white;color:#18382c"><button id="airwayQrClose">Close</button><h2>Airway QRID</h2><div id="airwayQrImage" style="max-width:min(75vh,580px);margin:auto"></div><p id="airwayQrDetails"></p><a id="airwayQrStandalone" target="_blank" rel="noopener noreferrer">Open in standalone generator</a></dialog>
 <section class="card"><details open><summary>Local timeline</summary><div id="syncStatus" class="sync-status">Sync status loading...</div><div id="history"></div></details></section>
 </main>
 
@@ -163,8 +165,31 @@ textarea{min-height:78px;resize:vertical}
   </div>
 </div>
 
+<script src="qr-vendor.js"></script>
+<script src="qrid.js"></script>
 <script>
-const APP_VERSION = "1.4.0-rc3.1";
+
+let airwayWakeLock=null;
+function closeAirwayQr() {
+  const dialog=$("airwayQrDialog");
+  if(dialog && dialog.open && dialog.close)dialog.close();
+  if(airwayWakeLock){airwayWakeLock.release().catch(()=>{});airwayWakeLock=null;}
+}
+async function showAirwayQr() {
+  if (getPendingClear()) { setStatus("Clear is pending. Airway QR is closed.","warn");return; }
+  try {
+    const saved=JSON.parse(localStorage.getItem("timestamp_airway_qrid") || "null");
+    if (!saved || !getSessionId() || saved.session_id!==getSessionId()) { setStatus("Record PHEA or Intubation and synchronise to load the shared QRID. The QRID backend update is required.","warn");return; }
+    const qr=MagphAARS.validate(saved);
+    $("airwayQrImage").innerHTML=MagphAARS.svg(qr);
+    $("airwayQrDetails").textContent=qr.organisation+" / "+qr.callsign+" · "+new Date(qr.created_at).toLocaleString("en-GB");
+    $("airwayQrStandalone").href=MagphAARS.handoff(qr);
+    $("airwayQrDialog").showModal();
+    if(navigator.wakeLock)airwayWakeLock=await navigator.wakeLock.request("screen");
+  } catch(e) { setStatus("Could not display airway QR: "+e.message,"warn"); }
+}
+
+const APP_VERSION = "1.4.0-rc4-qrid";
 const DEFAULT_ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbwod6aYAyTsRAFcJwEfVoi-PZvFMhYgT_jHF1JWHo19wOS1BVpnPwZ1EbAjS59i1DnF/exec";
 const DEFAULT_ORGANISATION = "";
 const DEFAULT_USER = "";
@@ -186,7 +211,7 @@ const LATER_TIMELINE_EVENTS = [
 
 const INTERVENTIONS = [
   {label:"Arterial Line",type:"ARTERIAL_LINE"},
-  {label:"ETT",type:"ETT"},
+  {label:"Intubation",type:"INTUBATION"},
   {label:"FAST",type:"FAST"},
   {label:"FIB",type:"FIB"},
   {label:"Haemostatic Dressing",type:"HAEMOSTATIC_DRESSING"},
@@ -204,7 +229,7 @@ const INTERVENTIONS = [
 const WRITE_ONCE_TYPES = new Set([
   ...TOP_TIMELINE_EVENTS,
   ...LATER_TIMELINE_EVENTS,
-  {type:"PHEA"}
+  {type:"PHEA"}, {type:"INTUBATION"}
 ].map(event => event.type));
 
 const DRUGS = [
@@ -352,6 +377,9 @@ function setPendingClear(payload) { if (payload) localStorage.setItem("timestamp
 function closedSessionKey() { return "timestamp_closed_session:"+getOrganisation()+"|"+getUserName(); }
 function rememberClosedSession(session) { if (session) localStorage.setItem(closedSessionKey(),session); }
 function clearLocalEpisode() {
+  localStorage.removeItem("timestamp_airway_qrid");
+  localStorage.removeItem("timestamp_airway_qrid_conflict");
+  closeAirwayQr();
   localStorage.removeItem("timestamp_completions");
   localStorage.removeItem("timestamp_scene_start");
   localStorage.removeItem("timestamp_scene_stop");
@@ -679,6 +707,9 @@ function applyActiveEpisode(data) {
     const hasNewPending = getPendingQueue().concat(getHistory()).some(x => x.organisation === getOrganisation() && canonicalTeam(x.team_id || x.user) === getUserName() && !["CLEAR","JOB_COMPLETE"].includes(x.event_type) && ["pending","submitted — unconfirmed","submitted"].includes(x.sync_status) && (!Number.isFinite(clearedAt) || Date.parse(x.event_time) > clearedAt));
     if (hasNewPending) { renderAll(); return; }
     rememberClosedSession(getSessionId());
+    localStorage.removeItem("timestamp_airway_qrid");
+    localStorage.removeItem("timestamp_airway_qrid_conflict");
+    closeAirwayQr();
     localStorage.removeItem("timestamp_completions");
     localStorage.removeItem("timestamp_scene_start");
     localStorage.removeItem("timestamp_scene_stop");
@@ -699,6 +730,9 @@ function applyActiveEpisode(data) {
   // The shared server may have advanced to another job since this device last pulled.
   const changedSession = Boolean(data.session_id && previousSession && previousSession !== data.session_id);
   if (changedSession) {
+    localStorage.removeItem("timestamp_airway_qrid");
+    localStorage.removeItem("timestamp_airway_qrid_conflict");
+    closeAirwayQr();
     localStorage.removeItem("timestamp_completions");
     localStorage.removeItem("timestamp_scene_start");
     localStorage.removeItem("timestamp_scene_stop");
@@ -755,6 +789,18 @@ function applyActiveEpisode(data) {
     return item;
   }));
   setCompletions(done);
+  if (data.airway_qrid && typeof MagphAARS !== "undefined") {
+    try {
+      if(data.airway_qrid.session_id !== data.session_id) throw new Error("QR belongs to a different episode");
+      if(localStorage.getItem("timestamp_airway_qrid_conflict")===data.session_id) throw new Error("Airway QR conflict requires verification");
+      const qr=MagphAARS.validate(data.airway_qrid);
+      const previous=JSON.parse(localStorage.getItem("timestamp_airway_qrid") || "null");
+      if (previous && previous.session_id === data.session_id && previous.payload !== qr.payload) {
+        localStorage.removeItem("timestamp_airway_qrid"); localStorage.setItem("timestamp_airway_qrid_conflict",data.session_id); closeAirwayQr();
+        setStatus("Airway QR conflict. Synchronise and verify the episode before using a QR.","warn");
+      } else localStorage.setItem("timestamp_airway_qrid",JSON.stringify({...qr,session_id:data.session_id}));
+    } catch { setStatus("Invalid shared airway QR. Synchronise before using it.","warn"); }
+  }
   renderAll();
   const dbg = $("activeEpisodeDebug");
   if (dbg) dbg.textContent = "Shared: active episode";
@@ -808,7 +854,9 @@ function renderHistory() {
   el.innerHTML = h.map(item => `<div class="history-item"><strong>${escapeHtml(item.event_time_local || "")}</strong> ${escapeHtml(item.note || item.event_type || "")}<br><span class="small">${escapeHtml(item.event_category || "")} · ${escapeHtml(item.organisation || "")} / ${escapeHtml(item.user || "")} · ${escapeHtml(item.sync_status || "sent")}</span></div>`).join("");
 }
 
-function renderAll() { $("callsignButton").textContent = callsignLabel(getUserName()) || "Select callsign"; renderTimeline(); renderCounts(); renderHistory(); updateSceneTimer(); updatePheaButton(); }
+function renderAll() {
+  const qrStatus=$("airwayQrStatus");
+  if(qrStatus) qrStatus.textContent=localStorage.getItem("timestamp_airway_qrid") ? "Fixed QRID ready · available offline" : "Record PHEA or Intubation, then synchronise."; $("callsignButton").textContent = callsignLabel(getUserName()) || "Select callsign"; renderTimeline(); renderCounts(); renderHistory(); updateSceneTimer(); updatePheaButton(); }
 
 function teamChangeBlocked() {
   return getSessionId() || Object.keys(getCompletions()).length || getPendingClear() ||
@@ -1102,6 +1150,9 @@ function bindEvents() {
     $("manualNote").value = "";
     showManual(false);
   });
+  $("airwayQrButton").addEventListener("click",showAirwayQr);
+  $("airwayQrClose").addEventListener("click",closeAirwayQr);
+  $("airwayQrDialog").addEventListener("close",closeAirwayQr);
   $("pheaButton").addEventListener("click", () => postTimestamp(buildPayload({eventType:"PHEA", note:"PHEA", category:"intervention"})));
   $("interventionButton").addEventListener("click", () => openModal("intervention"));
   $("drugButton").addEventListener("click", () => openModal("drug"));
@@ -1151,3 +1202,4 @@ init();
 </script>
 </body>
 </html>
+
