@@ -99,7 +99,7 @@ textarea{min-height:78px;resize:vertical}
 <body>
 <main id="mainContent">
 <header>
-  <div><h1>Timestamp Logger</h1><div class="sub">Mission timeline · v1.4.0-rc7 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
+  <div><h1>Timestamp Logger</h1><div class="sub">Mission timeline · v1.4.0-rc8 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
   <div class="clock"><strong id="clockTime">--:--:--</strong><span id="clockDate">--</span></div>
 </header>
 <button id="callsignButton" type="button" aria-haspopup="dialog">Select callsign</button>
@@ -198,7 +198,7 @@ textarea{min-height:78px;resize:vertical}
 </div>
 
 <script>
-const APP_VERSION = "1.4.0-rc7";
+const APP_VERSION = "1.4.0-rc8";
 const DEFAULT_ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbwod6aYAyTsRAFcJwEfVoi-PZvFMhYgT_jHF1JWHo19wOS1BVpnPwZ1EbAjS59i1DnF/exec";
 const DEFAULT_ORGANISATION = "";
 const DEFAULT_USER = "";
@@ -427,6 +427,12 @@ async function saveSettings() {
       setStatus("Changing organisation requires a confirmed idle team and a clear upload queue.", "warn");
       return;
     }
+  }
+  if (changedOrganisation && localStorage.getItem("timestamp_live_qr_device")) {
+    state.teamAction=true;
+    try { await window.syncWatchTeam(org,""); }
+    catch(error) { setStatus(error.message,"warn"); return; }
+    finally { state.teamAction=false; }
   }
   const user = changedOrganisation ? "" : getUserName();
   const operator = $("operatorName").value.trim();
@@ -889,6 +895,10 @@ async function chooseCallsign(label, startAfterAssignment = false, mobilePressed
         setStatus("Changing callsign requires a confirmed idle team and a clear upload queue.", "warn");
         return;
       }
+    }
+    if (localStorage.getItem("timestamp_live_qr_device")) {
+      try { await window.syncWatchTeam(getOrganisation(),selected); }
+      catch(error) { setStatus(error.message,"warn"); return; }
     }
     if (switching) {
       state.localRevision++;

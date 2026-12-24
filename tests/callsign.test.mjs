@@ -75,7 +75,7 @@ function device(server, storage = new Map([["timestamp_organisation", "Magpas"]]
   const api = runInNewContext(script + "\n({ pullActiveEpisode, syncPending, pheaCountdownAt, handleVoiceTranscript, handoverConfig, handoverPeriodAt, state });", context);
   const timeline = label => get("topTimelineGrid").children.find(button => button.markup.includes(">" + label + "<"));
   return {
-    ...api, get, navigator, storage, timeline, autoQr,
+    context, ...api, get, navigator, storage, timeline, autoQr,
     select(label) {
       get("callsignButton").click();
       assert.equal(get("modalTitle").textContent, "Select callsign");
@@ -322,4 +322,26 @@ test("only the accepting phone requests QR and both countdowns agree",async()=>{
   assert.ok(a.get("airwayTime").textContent);
   assert.equal(a.get("pheaCountdown").textContent,a.get("airwayTime").textContent);
   assert.equal(b.get("airwayClock").hidden,false);
+});
+
+test("paired phone commits an authorised team only after server confirmation",async()=>{
+  const phone=device(backend());
+  await phone.select("HM66");
+  phone.storage.set("timestamp_live_qr_device","test");
+  const actions=[];
+  phone.context.fetch=((fallback)=>async(url,init)=>{
+    if(!url.includes("workers.dev")) return fallback(url,init);
+    actions.push([new URL(url).pathname,JSON.parse(init.body)]);
+    return {ok:true,json:async()=>({managed:true,org:"Magpas",team:url.endsWith("/me/team")?"Medic33":"Helimed66",teams:["Helimed66","Medic33"]})};
+  })(phone.context.fetch);
+  runInNewContext(readFileSync(new URL("../watches.js",import.meta.url),"utf8"),Object.assign(phone.context,{AbortSignal,URL}));
+  await phone.select("CC01");
+  assert.equal(phone.storage.get("timestamp_user"),"Helimed66");
+  await phone.select("M33");
+  assert.deepEqual(actions.at(-1),["/api/me/team",{previous:"Helimed66",team:"Medic33"}]);
+  assert.equal(phone.storage.get("timestamp_user"),"Medic33");
+  const fallback=phone.context.fetch;
+  phone.context.fetch=(url,init)=>url.includes("workers.dev") ? Promise.reject(new TypeError("offline")) : fallback(url,init);
+  await phone.select("HM66");
+  assert.equal(phone.storage.get("timestamp_user"),"Medic33");
 });
