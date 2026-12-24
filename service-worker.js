@@ -1,5 +1,5 @@
-const CACHE_NAME = "timestamp-logger-v1-4-0-rc3-1-sync-roc";
-const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+const CACHE_NAME = "timestamp-logger-v1-4-0-rc5-live-airway";
+const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./airway-live.js"];
 const shellUrls = new Set(APP_SHELL.map(path => new URL(path,self.registration.scope).href));
 
 self.addEventListener("install", event => {

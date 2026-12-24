@@ -88,7 +88,7 @@ textarea{min-height:78px;resize:vertical}
 <body>
 <main id="mainContent">
 <header>
-  <div><h1>Timestamp Logger</h1><div class="sub">Mission timeline · v1.4.0-rc3.1 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
+  <div><h1>Timestamp Logger</h1><div class="sub">Mission timeline · v1.4.0-rc5 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
   <div class="clock"><strong id="clockTime">--:--:--</strong><span id="clockDate">--</span></div>
 </header>
 <button id="callsignButton" type="button" aria-haspopup="dialog">Select callsign</button>
@@ -111,6 +111,13 @@ textarea{min-height:78px;resize:vertical}
     <button id="drugButton">Drug <span class="count" id="drugCount">0 logged</span></button>
   </div>
 
+  <button type="button" class="secondary" id="airwayLive" style="width:100%;margin-top:10px" hidden>Airway QR</button>
+  <dialog id="airwayDialog" aria-labelledby="airwayHeading" style="padding:16px;width:min(92vw,520px);border:0;border-radius:16px;text-align:center;background:white;color:#102439">
+    <h2 id="airwayHeading">Airway QR</h2>
+    <div id="airwayInfo" role="status" style="margin-bottom:12px"></div>
+    <canvas id="airwayCanvas" hidden style="width:min(100%,60vh);image-rendering:pixelated" aria-label="Shared airway QR code"></canvas>
+    <button type="button" id="airwayClose" style="width:100%">Close</button>
+  </dialog>
   <div class="timeline-grid" id="laterTimelineGrid" style="margin-top:10px;"></div>
 
   <div class="job-row">
@@ -164,7 +171,7 @@ textarea{min-height:78px;resize:vertical}
 </div>
 
 <script>
-const APP_VERSION = "1.4.0-rc3.1";
+const APP_VERSION = "1.4.0-rc5";
 const DEFAULT_ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbwod6aYAyTsRAFcJwEfVoi-PZvFMhYgT_jHF1JWHo19wOS1BVpnPwZ1EbAjS59i1DnF/exec";
 const DEFAULT_ORGANISATION = "";
 const DEFAULT_USER = "";
@@ -1149,5 +1156,6 @@ function init() {
 }
 init();
 </script>
+<script src="./airway-live.js"></script>
 </body>
 </html>
