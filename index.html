@@ -99,7 +99,7 @@ textarea{min-height:78px;resize:vertical}
 <body>
 <main id="mainContent">
 <header>
-  <div><h1>Timestamp Logger</h1><div class="sub">Mission timeline · v1.4.0-rc6 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
+  <div><h1>Timestamp Logger</h1><div class="sub">Mission timeline · v1.4.0-rc7 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
   <div class="clock"><strong id="clockTime">--:--:--</strong><span id="clockDate">--</span></div>
 </header>
 <button id="callsignButton" type="button" aria-haspopup="dialog">Select callsign</button>
@@ -165,6 +165,21 @@ textarea{min-height:78px;resize:vertical}
   </details>
 </section>
 
+<section class="card">
+  <details id="watchSetup">
+    <summary>My watches</summary>
+    <p id="watchStatus" role="status">Connect to manage watches.</p>
+    <div id="linkedWatches"></div>
+    <form id="linkWatch" hidden>
+      <p>Open Airway QR on your Wear OS or Garmin watch. Enter its eight-digit pairing code here within five minutes.</p>
+      <label for="watchName">Watch name</label>
+      <input id="watchName" required maxlength="40" placeholder="e.g. Pixel Watch 2">
+      <label for="watchCode">Pairing code</label>
+      <input id="watchCode" required inputmode="numeric" autocomplete="off" maxlength="9" pattern="[0-9]{4} ?[0-9]{4}" placeholder="0000 0000">
+      <button type="submit" style="width:100%;margin-top:10px">Link my watch</button>
+    </form>
+  </details>
+</section>
 <section class="card"><details open><summary>Local timeline</summary><div id="syncStatus" class="sync-status">Sync status loading...</div><div id="history"></div></details></section>
 </main>
 
@@ -183,7 +198,7 @@ textarea{min-height:78px;resize:vertical}
 </div>
 
 <script>
-const APP_VERSION = "1.4.0-rc6";
+const APP_VERSION = "1.4.0-rc7";
 const DEFAULT_ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbwod6aYAyTsRAFcJwEfVoi-PZvFMhYgT_jHF1JWHo19wOS1BVpnPwZ1EbAjS59i1DnF/exec";
 const DEFAULT_ORGANISATION = "";
 const DEFAULT_USER = "";
@@ -813,7 +828,7 @@ function renderTimelineGroup(grid, events) {
       btn.setAttribute("aria-disabled", "true");
     }
     if (ev.full) { btn.style.gridColumn = "1 / -1"; btn.style.textAlign = "center"; }
-    btn.innerHTML = `<span class="label">${escapeHtml(ev.label)}</span><span class="time">${done[ev.type]?.time || ""}</span>`;
+    btn.innerHTML = `<span class="label">${escapeHtml(ev.label)}</span><span class="time">${escapeHtml(done[ev.type]?.time || "")}</span>`;
     btn.addEventListener("click", () => ev.type === "MOBILE" ? startMobile() : postTimestamp(buildPayload({eventType:ev.type, note:ev.label, category:"timeline"})));
     grid.appendChild(btn);
   });
@@ -1176,5 +1191,6 @@ function init() {
 init();
 </script>
 <script src="./airway-live.js"></script>
+<script src="./watches.js"></script>
 </body>
 </html>
