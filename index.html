@@ -83,12 +83,23 @@ textarea{min-height:78px;resize:vertical}
 .other-panel{display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
 .other-panel.active{display:block}
 @media(min-width:760px){.timeline-grid{grid-template-columns:1fr 1fr 1fr}.list-grid{grid-template-columns:1fr 1fr}}
+
+#airwayHeading{font-size:1rem;margin:0 0 6px}
+#airwayClock:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;border-radius:12px;color:white;background:#105338;text-align:left;font-weight:750;margin-bottom:6px}
+#airwayClock.amber{background:#805316}
+#airwayClock.red{background:#972c36}
+#airwayTime{font-size:clamp(1.65rem,7vw,2.5rem);font-variant-numeric:tabular-nums;line-height:1.1}
+#airwayCanvas{width:min(100%,max(120px,100dvh - 244px));image-rendering:pixelated}
+@media (orientation:landscape) and (max-height:520px){
+ #airwayDialog[open]{width:94vw!important;max-width:94vw;display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ #airwayCanvas{grid-column:2;grid-row:1/5;width:min(100%,100dvh - 64px);justify-self:center}
+}
 </style>
 </head>
 <body>
 <main id="mainContent">
 <header>
-  <div><h1>Timestamp Logger</h1><div class="sub">Mission timeline · v1.4.0-rc5 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
+  <div><h1>Timestamp Logger</h1><div class="sub">Mission timeline · v1.4.0-rc6 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
   <div class="clock"><strong id="clockTime">--:--:--</strong><span id="clockDate">--</span></div>
 </header>
 <button id="callsignButton" type="button" aria-haspopup="dialog">Select callsign</button>
@@ -114,8 +125,9 @@ textarea{min-height:78px;resize:vertical}
   <button type="button" class="secondary" id="airwayLive" style="width:100%;margin-top:10px" hidden>Airway QR</button>
   <dialog id="airwayDialog" aria-labelledby="airwayHeading" style="padding:16px;width:min(92vw,520px);border:0;border-radius:16px;text-align:center;background:white;color:#102439">
     <h2 id="airwayHeading">Airway QR</h2>
+    <div id="airwayClock" hidden><span id="airwayPhase"></span><strong id="airwayTime"></strong></div>
     <div id="airwayInfo" role="status" style="margin-bottom:12px"></div>
-    <canvas id="airwayCanvas" hidden style="width:min(100%,60vh);image-rendering:pixelated" aria-label="Shared airway QR code"></canvas>
+    <canvas id="airwayCanvas" hidden aria-label="Shared airway QR code"></canvas>
     <button type="button" id="airwayClose" style="width:100%">Close</button>
   </dialog>
   <div class="timeline-grid" id="laterTimelineGrid" style="margin-top:10px;"></div>
@@ -171,7 +183,7 @@ textarea{min-height:78px;resize:vertical}
 </div>
 
 <script>
-const APP_VERSION = "1.4.0-rc5";
+const APP_VERSION = "1.4.0-rc6";
 const DEFAULT_ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbwod6aYAyTsRAFcJwEfVoi-PZvFMhYgT_jHF1JWHo19wOS1BVpnPwZ1EbAjS59i1DnF/exec";
 const DEFAULT_ORGANISATION = "";
 const DEFAULT_USER = "";
@@ -483,6 +495,9 @@ async function postTimestamp(payload, markComplete = true) {
   updateSyncStatus();
   setStatus(`Saved locally: ${payload.event_time_local} ${payload.note || payload.event_type}`, "warn");
   vibrate([40]);
+  if (payload.event_type === "PHEA") {
+    try { window.prepareAirwayQr?.(payload); } catch { /* QR display must never block upload. */ }
+  }
   await syncPending();
   await pullActiveEpisode(false);
   return true;
@@ -520,6 +535,7 @@ function updatePheaButton() {
   const anchor = redose ? roc : entry;
   const nowMs = Date.now();
   const display = pheaCountdownAt(anchor?.event_time,nowMs,redose);
+  $("airwayClock").hidden = !display;
   if (!display) {
     state.pheaPrevious = null;
     btn.className = "phea-button";
@@ -537,6 +553,9 @@ function updatePheaButton() {
     : "Recorded "+(entry.time||formatTime(new Date(entry.event_time)))+" · locked";
   $("pheaCountdown").textContent = formatPheaCountdown(!redose && display.elapsed < PHEA_ACTIVATION_SECONDS ? display.remaining : display.elapsed);
   $("pheaPhase").textContent = display.phase;
+  $("airwayTime").textContent = $("pheaCountdown").textContent;
+  $("airwayPhase").textContent = !redose && display.elapsed < 60 ? display.phase : "ROC · elapsed";
+  $("airwayClock").className = display.color;
   const key = getOrganisation()+"|"+getUserName()+"|"+anchor.event_time+"|"+redose;
   const prev = state.pheaPrevious;
   // Foreground crossing alerts only; do not replay old alerts when reopening.

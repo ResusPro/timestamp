@@ -59,9 +59,10 @@ function device(server, storage = new Map([["timestamp_organisation", "Magpas"]]
     return elements.get(id);
   };
   const navigator = { onLine: true };
+  const autoQr=[];
   const context = {
     document: { getElementById: get, createElement: element, addEventListener() {} },
-    window: { addEventListener() {} },
+    window: { prepareAirwayQr:p=>autoQr.push(p),addEventListener() {} },
     navigator, confirm: () => true,
     localStorage: {
       getItem: key => storage.get(key) ?? null,
@@ -74,7 +75,7 @@ function device(server, storage = new Map([["timestamp_organisation", "Magpas"]]
   const api = runInNewContext(script + "\n({ pullActiveEpisode, syncPending, pheaCountdownAt, handleVoiceTranscript, handoverConfig, handoverPeriodAt, state });", context);
   const timeline = label => get("topTimelineGrid").children.find(button => button.markup.includes(">" + label + "<"));
   return {
-    ...api, get, navigator, storage, timeline,
+    ...api, get, navigator, storage, timeline, autoQr,
     select(label) {
       get("callsignButton").click();
       assert.equal(get("modalTitle").textContent, "Select callsign");
@@ -312,4 +313,13 @@ test("handover periods use organisation time zone, including summer time", () =>
   assert.equal(member.handoverPeriodAt(cfg,new Date("2026-07-01T06:00:00Z")),"2026-07-01T07:00");
   assert.equal(member.handoverPeriodAt(member.handoverConfig("DSAA"),new Date()),"");
   assert.equal(member.handoverPeriodAt(member.handoverConfig("DSAA",{timezone:"Europe/London",times:["08:30"]}),new Date("2026-11-27T09:00:00Z")),"2026-11-27T08:30");
+});
+test("only the accepting phone requests QR and both countdowns agree",async()=>{
+  const server=backend(),a=device(server),b=device(server);
+  await a.select("HM66");await a.timeline("Mobile").click();await b.select("HM66");
+  await a.get("pheaButton").click();await a.get("pheaButton").click();await b.pullActiveEpisode();
+  assert.equal(a.autoQr.length,1);assert.equal(b.autoQr.length,0);
+  assert.ok(a.get("airwayTime").textContent);
+  assert.equal(a.get("pheaCountdown").textContent,a.get("airwayTime").textContent);
+  assert.equal(b.get("airwayClock").hidden,false);
 });

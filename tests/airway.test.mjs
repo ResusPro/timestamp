@@ -8,7 +8,7 @@ function phone(){
   function $(id){return nodes[id]??={addEventListener(k,f){this[k+"Handler"]=f;},
     showModal(){this.open=true;},close(){this.open=false;this.closeHandler();},
     getContext(){return {fillRect(...r){pixels.push(r);}};}};}
-  const ctx={$,document:$("doc"),window:$("window"),navigator:{onLine:true},
+  const ctx={getCompletions:()=>ctx.done||{},$,document:$("doc"),window:$("window"),navigator:{onLine:true},
     crypto,AbortController,setTimeout(f,ms){if(ms===8000)queueMicrotask(f);},clearTimeout(){},
     setInterval(f){ctx.check=f;},clearInterval(){},getSessionId:()=>"job",getOrganisation:()=>"Magpas",
     getUserName:()=>"Helimed66",callsignLabel:()=>"HM66",getPendingClear:()=>null,
@@ -19,6 +19,7 @@ function phone(){
         {episode:ctx.episode||"job",matrix:{size:21,hex:"8"+"0".repeat(110)}};
       return {ok:true,json:async()=>data};
     }};
+  $("phoneClearConfirm").hidden=true; $("modalBackdrop").style={};
   runInNewContext(code,ctx);
   return {ctx,nodes,storage,requests,pixels,open:nodes.airwayLive.clickHandler};
 }
@@ -38,4 +39,31 @@ test("a stale episode or offline device cannot display a QR",async()=>{
   const p=phone();p.ctx.episode="different";await p.open();
   assert.equal(p.pixels.length,0);
   p.ctx.navigator.onLine=false;await p.open();assert.equal(p.requests.length,3);
+});
+
+test("local PHEA waits for its own confirmation, opens once and closes on session change",async()=>{
+  const p=phone();
+  p.storage.set("timestamp_live_qr_device","b".repeat(64));
+  const payload={session_id:"job",user:"Helimed66",organisation:"Magpas",local_id:"local"};
+  p.ctx.window.prepareAirwayQr(payload);
+  p.ctx.check();
+  assert.equal(p.requests.length,0);
+  p.ctx.done={PHEA:{sync_status:"confirmed",local_id:"local"}};
+  p.ctx.check();
+  await new Promise(setImmediate);
+  assert.equal(p.requests.length,1);
+  assert.equal(p.nodes.airwayDialog.open,true);
+  p.ctx.getSessionId=()=>"new";p.ctx.check();
+  assert.equal(p.nodes.airwayDialog.open,false);
+});
+test("unpaired phones and a competing PHEA do not open QR or request pairing",()=>{
+  const p=phone();
+  const payload={session_id:"job",user:"Helimed66",organisation:"Magpas",local_id:"local"};
+  p.ctx.window.prepareAirwayQr(payload);
+  assert.equal(p.ctx.check,undefined);
+  p.storage.set("timestamp_live_qr_device","b".repeat(64));
+  p.ctx.window.prepareAirwayQr(payload);
+  p.ctx.done={PHEA:{sync_status:"confirmed",local_id:"other"}};
+  p.ctx.check();
+  assert.equal(p.requests.length,0);
 });
