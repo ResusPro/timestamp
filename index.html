@@ -155,7 +155,7 @@ textarea{min-height:78px;resize:vertical}
   <details id="setupDetails">
     <summary>User setup</summary>
     <div class="row">
-      <div><label for="organisation">Organisation</label><select id="organisation"><option value="">Select organisation</option><option value="Magpas">Magpas</option><option value="DSAA">DSAA</option><option value="Timestamp Test">Timestamp Test</option></select></div>
+      <div><label for="organisation">Organisation</label><select id="organisation"><option value="">Select organisation</option><option value="DSAA">DSAA</option><option value="Timestamp Test">Timestamp Test</option></select></div>
       <div><label for="userName">Current team</label><input id="userName" readonly placeholder="Select callsign"></div>
     </div>
     <div class="row"><div><label for="operatorName">Operator / device (optional)</label><input id="operatorName" placeholder="e.g. Nick or Doctor phone"></div><div><label for="personalCallsign">Personal callsign</label><input id="personalCallsign" placeholder="e.g. Nick"></div></div>
@@ -264,7 +264,7 @@ function getOrganisation() { return (localStorage.getItem("timestamp_organisatio
 // Only independent output URLs returned by the backend are accepted.
 // Keep the known legacy organisation names for offline operation, never the
 // master workbook URL. The server remains the authority for enabled teams.
-const LEGACY_DIRECTORY = [{name:"Magpas",output_url:null},{name:"DSAA",output_url:null},{name:"Timestamp Test",output_url:null}];
+const LEGACY_DIRECTORY = [{name:"DSAA",output_url:null},{name:"Timestamp Test",output_url:null}];
 function handoverConfig(name, raw) {
   // Existing rc1 server has no schedule; only Magpas has a known default.
   if(raw===undefined)raw=String(name).toLowerCase()==="magpas"?{timezone:"Europe/London",times:["07:00","19:00"]}:{timezone:"Europe/London",times:[]};
@@ -306,6 +306,7 @@ function cleanDirectory(rows) {
   for(const row of rows){
     const name=String(row?.name||"").trim(), key=name.toLowerCase();
     if(!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/.test(name)||seen.has(key))return null;
+    if(key==="magpas")continue;
     const url=String(row.output_url||"");
     const valid=/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit$/.test(url);
     const handover=handoverConfig(name,row.handover);
@@ -1205,6 +1206,8 @@ function startTimestamp(){
   let credential, continuing, configured;
   try {
     credential=localStorage.getItem("timestamp_live_qr_device");
+    const savedOrg=String(getOrganisation()||"").trim().toLowerCase();
+    if(savedOrg==="magpas" || (!savedOrg && credential))return openAccess();
     continuing=!!(getSessionId() || getPendingClear() || getPendingQueue().length || Object.keys(getCompletions()).length);
     configured=!!(getOrganisation() || getUserName());
   } catch { return openAccess(); }

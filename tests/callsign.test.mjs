@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+// Exercise the historical logger in isolation. Entry routing is tested separately.
+const script = html.match(/<script>([\s\S]*?)<\/script>/)[1].replace("startTimestamp();",'organisationDirectory.unshift({name:"Magpas",output_url:null});init();').replace('if(key==="magpas")continue;',"");
 
 function element() {
   const listeners = new Map();
