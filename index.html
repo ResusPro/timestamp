@@ -96,10 +96,10 @@ textarea{min-height:78px;resize:vertical}
 }
 </style>
 </head>
-<body>
+<body hidden>
 <main id="mainContent">
 <header>
-  <div><h1>Timestamp Logger</h1><div class="sub">Mission timeline · v1.4.0-rc8 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
+  <div><h1>Timestamp Logger</h1><a class="header-link" href="https://timestamp-organisations.dr-nick.workers.dev/app/">Account access</a><div class="sub">Mission timeline · v1.4.0-rc8 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
   <div class="clock"><strong id="clockTime">--:--:--</strong><span id="clockDate">--</span></div>
 </header>
 <button id="callsignButton" type="button" aria-haspopup="dialog">Select callsign</button>
@@ -1198,7 +1198,25 @@ function init() {
   if (!approvedOrganisation(getOrganisation())) setStatus("Choose an approved organisation in User setup before logging.", "warn");
   else if (!getUserName()) setStatus("Select a callsign before the first job.", "warn");
 }
-init();
+function startTimestamp(){
+  // Routing only. Saved preferences never grant access to the organisation service.
+  const openAccess=()=>window.location.replace("https://timestamp-organisations.dr-nick.workers.dev/app/");
+  const openLogger=()=>{document.body.hidden=false;init()};
+  let credential, continuing, configured;
+  try {
+    credential=localStorage.getItem("timestamp_live_qr_device");
+    continuing=!!(getSessionId() || getPendingClear() || getPendingQueue().length || Object.keys(getCompletions()).length);
+    configured=!!(getOrganisation() || getUserName());
+  } catch { return openAccess(); }
+  if(continuing)return openLogger();
+  if(!credential)return configured ? openLogger() : openAccess();
+  if(!navigator.onLine)return openLogger();
+  return fetch("https://timestamp-wear-live.dr-nick.workers.dev/api/sync/team",{
+    method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+credential},
+    body:"{}",credentials:"omit",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6000)
+  }).then(response=>response.status===401 || response.status===403 ? openAccess() : openLogger(),openLogger);
+}
+startTimestamp();
 </script>
 <script src="./airway-live.js"></script>
 <script src="./watches.js"></script>

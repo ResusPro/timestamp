@@ -61,7 +61,7 @@ function device(server, storage = new Map([["timestamp_organisation", "Magpas"]]
   const navigator = { onLine: true };
   const autoQr=[];
   const context = {
-    document: { getElementById: get, createElement: element, addEventListener() {} },
+    document: { body:{hidden:true}, getElementById: get, createElement: element, addEventListener() {} },
     window: { prepareAirwayQr:p=>autoQr.push(p),addEventListener() {} },
     navigator, confirm: () => true,
     localStorage: {
