@@ -127,5 +127,5 @@
     },250);
   };
   button.addEventListener("click",()=>open());
-  button.hidden=false;
+  button.hidden=getOrganisation()!=="Magpas";
 })();
