@@ -99,7 +99,7 @@ textarea{min-height:78px;resize:vertical}
 <body hidden>
 <main id="mainContent">
 <header>
-  <div><h1>Timestamp Logger</h1><a class="header-link" href="https://timestamp-organisations.dr-nick.workers.dev/app/">Account access</a><div class="sub">Mission timeline · v1.4.0-rc8 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
+  <div><h1>Timestamp Logger</h1><a class="header-link" href="https://timestamp.onlyhems.com/app/">Account access</a><div class="sub">Mission timeline · v1.4.0-rc8 · <a id="outputLink" class="header-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Output unavailable</a></div></div>
   <div class="clock"><strong id="clockTime">--:--:--</strong><span id="clockDate">--</span></div>
 </header>
 <button id="callsignButton" type="button" aria-haspopup="dialog">Select callsign</button>
@@ -1201,7 +1201,7 @@ function init() {
 }
 function startTimestamp(){
   // Routing only. Saved preferences never grant access to the organisation service.
-  const openAccess=()=>window.location.replace("https://timestamp-organisations.dr-nick.workers.dev/app/");
+  const openAccess=()=>window.location.replace("https://timestamp.onlyhems.com/app/");
   const openLogger=()=>{document.body.hidden=false;init()};
   let credential, continuing, configured;
   try {

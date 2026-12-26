@@ -13,7 +13,7 @@ async function start({org='',credential='',queue=[],status=200}={}){
  return result
 }
 test('route fresh or revoked devices to access and preserve existing installations',async()=>{
- const access='https://timestamp-organisations.dr-nick.workers.dev/app/'
+ const access='https://timestamp.onlyhems.com/app/'
  assert.equal(await start(),access)
  assert.equal(await start({org:'Magpas',queue:[{}]}),access)
  assert.equal(await start({org:'DSAA'}),'logger')
